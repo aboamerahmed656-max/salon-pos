@@ -266,6 +266,23 @@ function registerIpc() {
   });
 }
 
+/* ---------- الأخطاء القاتلة ---------- */
+function fatalLogPath() {
+  try { return path.join(app.getPath('userData'), 'errors.log'); } catch (e) { return 'errors.log'; }
+}
+function logFatal(e, showDialog) {
+  const p = fatalLogPath();
+  try { fs.appendFileSync(p, new Date().toISOString() + ' | ' + (e && e.stack || e) + '\n'); } catch (err) {}
+  if (showDialog) {
+    try {
+      dialog.showErrorBox('مشكلة في تشغيل البرنامج',
+        'حصل خطأ والبرنامج مش قادر يكمل.\n\n' +
+        'ابعت الملف ده للدعم (فيه تفاصيل المشكلة):\n' + p + '\n\n' +
+        'رسالة الخطأ:\n' + String((e && e.message) || e || 'غير معروف'));
+    } catch (err) {}
+  }
+}
+
 /* ---------- التشغيل ---------- */
 app.whenReady().then(async () => {
   const userData = app.getPath('userData');
@@ -277,6 +294,9 @@ app.whenReady().then(async () => {
   Menu.setApplicationMenu(null);
   createWindow();
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
+}).catch((e) => {
+  logFatal(e, true);
+  app.quit();
 });
 
 app.on('window-all-closed', () => {
@@ -284,9 +304,4 @@ app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit();
 });
 
-process.on('uncaughtException', (e) => {
-  try {
-    fs.appendFileSync(path.join(app.getPath('userData'), 'errors.log'),
-      new Date().toISOString() + ' ' + (e && e.stack || e) + '\n');
-  } catch (err) {}
-});
+process.on('uncaughtException', (e) => { logFatal(e, true); });
